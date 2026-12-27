@@ -49,7 +49,7 @@ private fun JarvisScreen() {
     )) {
         Column(
             modifier = Modifier.fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color(0xFF0B1D35), Midnight, Color(0xFF02060D)))
+                .background(Brush.verticalGradient(listOf(Color(0xFF0B1D35), Midnight, Color(0xFF02060D))))
                 .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
