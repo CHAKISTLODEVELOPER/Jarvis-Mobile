@@ -36,7 +36,9 @@ object SpeechInput {
             override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onResults(results: android.os.Bundle?) {
-                val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                val phrase = candidates.firstOrNull { it.containsJarvisVariant() } ?: candidates.firstOrNull()
+                    ?.normalizeJarvis()
                 recognizer.destroy()
                 if (phrase.isNullOrBlank()) onError("Não consegui entender. Tente falar novamente.")
                 else onResult(phrase)
@@ -57,6 +59,8 @@ object SpeechInput {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
             putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Fale com o JARVIS")
         }
         try {
@@ -67,3 +71,9 @@ object SpeechInput {
         }
     }
 }
+
+private fun String.containsJarvisVariant(): Boolean =
+    Regex("\\b(jarvis|jervis|járvis|gervis|jarves|geres)\\b", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+private fun String.normalizeJarvis(): String =
+    replace(Regex("\\b(jervis|járvis|gervis|jarves|geres)\\b", RegexOption.IGNORE_CASE), "JARVIS")
