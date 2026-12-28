@@ -2,6 +2,8 @@ package com.jarvis.mobile
 
 import android.Manifest
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +56,19 @@ private fun JarvisDashboard(store: SecureKeyStore) {
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    var ttsReady by remember { mutableStateOf(false) }
+    val tts = remember(context) {
+        TextToSpeech(context) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+        }.apply {
+            language = Locale("pt", "BR")
+            setSpeechRate(0.96f)
+            setPitch(0.92f)
+        }
+    }
+    DisposableEffect(tts) {
+        onDispose { tts.stop(); tts.shutdown() }
+    }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             status = "OUVINDO • FALE AGORA"
@@ -183,8 +198,10 @@ private fun JarvisDashboard(store: SecureKeyStore) {
                             status = "PROCESSANDO SOLICITAÇÃO"; busy = true
                             scope.launch {
                                 try {
-                                    output = "VOCÊ: $q\n\nJARVIS: " + GeminiClient.ask(key, q)
+                                    val answer = GeminiClient.ask(key, q)
+                                    output = "VOCÊ: $q\n\nJARVIS: " + answer
                                     status = "RESPOSTA RECEBIDA"
+                                    if (ttsReady) tts.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "jarvis-answer")
                                 } catch (e: Exception) {
                                     output = "VOCÊ: $q\n\nJARVIS: " + (e.message ?: "Falha de conexão. Verifique sua internet.")
                                     status = "FALHA NA CONEXÃO"
