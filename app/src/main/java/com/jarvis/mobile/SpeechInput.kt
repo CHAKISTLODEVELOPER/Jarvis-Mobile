@@ -37,7 +37,7 @@ object SpeechInput {
             override fun onPartialResults(partialResults: android.os.Bundle?) {}
             override fun onResults(results: android.os.Bundle?) {
                 val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
-                val phrase = candidates.firstOrNull { it.containsJarvisVariant() } ?: candidates.firstOrNull()
+                val phrase = (candidates.firstOrNull { it.containsJarvisVariant() } ?: candidates.firstOrNull())
                     ?.normalizeJarvis()
                 recognizer.destroy()
                 if (phrase.isNullOrBlank()) onError("Não consegui entender. Tente falar novamente.")
