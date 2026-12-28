@@ -9,7 +9,7 @@ import java.net.URL
 object GeminiClient {
  suspend fun ask(apiKey:String,prompt:String):String=withContext(Dispatchers.IO){
   require(apiKey.isNotBlank()){"Configure sua chave Gemini nas configurações."}
-  val c=URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent").openConnection() as HttpURLConnection
+  val c=URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent").openConnection() as HttpURLConnection
   c.requestMethod="POST";c.connectTimeout=20000;c.readTimeout=45000;c.doOutput=true
   c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("x-goog-api-key",apiKey)
   try {
