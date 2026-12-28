@@ -1,6 +1,11 @@
 package com.jarvis.mobile
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import java.util.Locale
@@ -55,6 +60,7 @@ private fun JarvisDashboard(store: SecureKeyStore) {
     var key by remember { mutableStateOf(store.readGeminiKey().orEmpty()) }
     var settings by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var wakeEnabled by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     var ttsReady by remember { mutableStateOf(false) }
@@ -72,6 +78,50 @@ private fun JarvisDashboard(store: SecureKeyStore) {
     }
     DisposableEffect(tts) {
         onDispose { tts.stop(); tts.shutdown() }
+    }
+    val wakePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            val serviceIntent = Intent(context, WakeWordService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(serviceIntent) else context.startService(serviceIntent)
+            wakeEnabled = true
+            status = "ATIVAÇÃO JARVIS • ESCUTA LOCAL ATIVA"
+        } else status = "PERMISSÃO DE MICROFONE NEGADA"
+    }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action == WakeWordService.ACTION_WAKE) {
+                    val heard = intent.getStringExtra(WakeWordService.EXTRA_PHRASE).orEmpty()
+                    wakeEnabled = false
+                    status = "JARVIS DETECTADO • OUVINDO COMANDO"
+                    if (heard.isNotBlank()) {
+                        prompt = heard
+                        status = "COMANDO RECONHECIDO • TOQUE ENVIAR"
+                        val resume = Intent(context, WakeWordService::class.java)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(resume) else context.startService(resume)
+                        wakeEnabled = true
+                    } else {
+                        SpeechInput.listen(context, { phrase ->
+                            prompt = phrase
+                            status = "COMANDO RECONHECIDO • TOQUE ENVIAR"
+                            val resume = Intent(context, WakeWordService::class.java)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(resume) else context.startService(resume)
+                            wakeEnabled = true
+                        }, { error -> status = error })
+                    }
+                } else if (intent?.action == WakeWordService.ACTION_STATUS) {
+                    status = intent.getStringExtra(WakeWordService.EXTRA_STATUS).orEmpty()
+                    wakeEnabled = false
+                }
+            }
+        }
+        val filter = IntentFilter().apply {
+            addAction(WakeWordService.ACTION_WAKE)
+            addAction(WakeWordService.ACTION_STATUS)
+        }
+        if (Build.VERSION.SDK_INT >= 33) context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else context.registerReceiver(receiver, filter)
+        onDispose { runCatching { context.unregisterReceiver(receiver) } }
     }
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -143,6 +193,17 @@ private fun JarvisDashboard(store: SecureKeyStore) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         DashboardTile(Modifier.weight(1f), Icons.Default.History, "ATIVIDADE", "Conversa atual", Color(0xFFB49AFF)) { status = "ATIVIDADE DA SESSÃO ATUAL" }
                         DashboardTile(Modifier.weight(1f), Icons.Default.Tune, "PREFERÊNCIAS", "Ajustes do sistema", Color(0xFFFFC66D)) { settings = true }
+                    }
+
+                    Spacer(Modifier.height(9.dp))
+                    DashboardTile(Modifier.fillMaxWidth(), Icons.Default.RecordVoiceOver,
+                        "PALAVRA DE ATIVAÇÃO", if (wakeEnabled) "Escutando JARVIS • toque para desligar" else "Ativar detecção local da palavra JARVIS",
+                        if (wakeEnabled) Color(0xFF48E0A0) else Cyan) {
+                        if (wakeEnabled) {
+                            context.stopService(Intent(context, WakeWordService::class.java))
+                            wakeEnabled = false
+                            status = "ATIVAÇÃO POR VOZ DESLIGADA"
+                        } else wakePermission.launch(Manifest.permission.RECORD_AUDIO)
                     }
 
                     Spacer(Modifier.height(17.dp))
