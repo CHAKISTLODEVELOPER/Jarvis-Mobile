@@ -1,5 +1,9 @@
 package com.jarvis.mobile
 import android.os.Bundle
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -34,9 +38,11 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
  var output by remember{mutableStateOf("Olá. Sou o JARVIS. Configure sua chave Gemini para ativar minha inteligência online.")}
  var key by remember{mutableStateOf(store.readGeminiKey().orEmpty())};var settings by remember{mutableStateOf(false)};var busy by remember{mutableStateOf(false)}
  val scope= rememberCoroutineScope()
+ val context=LocalContext.current
+ val micPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted){status="OUVINDO...";SpeechInput.listen(context,{phrase->prompt=phrase;status="FALA RECONHECIDA • TOQUE ENVIAR"},{error->status=error})}else{status="PERMISSÃO DE MICROFONE NEGADA"}}
  MaterialTheme(colorScheme=darkColorScheme(background=Midnight,surface=Color(0xFF0B1728),primary=Cyan,onSurface=Color.White)){
   Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1D35),Midnight,Color(0xFF02060D)))).padding(horizontal=22.dp,vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally){
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("J.A.R.V.I.S",color=Cyan,fontSize=17.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Row(verticalAlignment=Alignment.CenterVertically){Text("MOBILE • v0.2",color=Muted,fontSize=11.sp);IconButton(onClick={settings=true}){Icon(Icons.Default.Settings,"Configurações",tint=Cyan)}}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically){Text("J.A.R.V.I.S",color=Cyan,fontSize=17.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Row(verticalAlignment=Alignment.CenterVertically){Text("MOBILE • v0.3",color=Muted,fontSize=11.sp);IconButton(onClick={settings=true}){Icon(Icons.Default.Settings,"Configurações",tint=Cyan)}}}
    Spacer(Modifier.height(24.dp))
    Box(Modifier.size(174.dp).border(1.dp,Cyan.copy(alpha=.55f),CircleShape).padding(10.dp).border(1.dp,Blue.copy(alpha=.65f),CircleShape).padding(10.dp).background(Color(0xFF0B2740),CircleShape),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Text("J",color=Cyan,fontSize=68.sp,fontWeight=FontWeight.ExtraLight);Text(if(busy)"PROCESSANDO" else "JARVIS ONLINE",color=Muted,fontSize=9.sp,letterSpacing=1.5.sp)}}
    Spacer(Modifier.height(18.dp));Text("À SUA DISPOSIÇÃO",color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=2.sp);Spacer(Modifier.height(7.dp));Text(status,color=Cyan,fontSize=10.sp,letterSpacing=1.2.sp);Spacer(Modifier.height(18.dp))
@@ -46,8 +52,8 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
     BasicTextField(prompt,{prompt=it},Modifier.weight(1f).padding(horizontal=12.dp,vertical=12.dp),singleLine=true,enabled=!busy,textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=14.sp),decorationBox={inner->if(prompt.isEmpty())Text("Converse com o JARVIS...",color=Muted,fontSize=14.sp);inner()})
     IconButton(enabled=!busy&&prompt.isNotBlank(),onClick={val q=prompt.trim();prompt="";if(key.isBlank()){output="Toque na engrenagem e configure sua chave gratuita do Gemini.";status="CONFIGURAÇÃO NECESSÁRIA"}else{output="Você: "+q+"\n\nJARVIS está pensando...";status="CONECTANDO À IA";busy=true;scope.launch{try{output="Você: "+q+"\n\nJARVIS: "+GeminiClient.ask(key,q);status="RESPOSTA RECEBIDA"}catch(e:Exception){output="Você: "+q+"\n\nJARVIS: "+(e.message?:"Falha de conexão. Verifique sua internet.");status="FALHA NA CONEXÃO"}finally{busy=false}}}}){Icon(Icons.Default.Send,"Enviar",tint=Cyan)}
    }
-   Spacer(Modifier.height(12.dp));OutlinedButton(onClick={status="RECONHECIMENTO DE VOZ SERÁ INTEGRADO NA PRÓXIMA ETAPA"},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Cyan)){Icon(Icons.Default.GraphicEq,null);Spacer(Modifier.width(10.dp));Text("ATIVAR VOZ",letterSpacing=2.sp,fontWeight=FontWeight.Bold)}
-   Spacer(Modifier.height(8.dp));Text("VOZ OFFLINE • KOKORO • IA ONLINE",color=Muted,fontSize=9.sp,letterSpacing=1.sp)
+   Spacer(Modifier.height(12.dp));OutlinedButton(onClick={micPermission.launch(Manifest.permission.RECORD_AUDIO)},Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.outlinedButtonColors(contentColor=Cyan)){Icon(Icons.Default.GraphicEq,null);Spacer(Modifier.width(10.dp));Text("ATIVAR VOZ",letterSpacing=2.sp,fontWeight=FontWeight.Bold)}
+   Spacer(Modifier.height(8.dp));Text("VOZ • RECONHECIMENTO PT-BR • IA ONLINE",color=Muted,fontSize=9.sp,letterSpacing=1.sp)
   }
   if(settings){var edit by remember{mutableStateOf(key)};AlertDialog(onDismissRequest={settings=false},title={Text("Configurar inteligência",color=Cyan)},text={Column{Text("Chave da API Gemini",color=Color.White);Spacer(Modifier.height(8.dp));OutlinedTextField(edit,{edit=it},placeholder={Text("Cole sua chave aqui")},singleLine=true,colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Cyan,unfocusedBorderColor=Muted));Spacer(Modifier.height(8.dp));Text("A chave é criptografada no armazenamento protegido do Android. Não a envie para ninguém nem a publique no GitHub.",color=Muted,fontSize=11.sp,lineHeight=16.sp)}},confirmButton={TextButton(onClick={store.saveGeminiKey(edit);key=edit.trim();settings=false;status=if(key.isBlank())"CHAVE REMOVIDA" else "CHAVE SALVA COM SEGURANÇA"}){Text("SALVAR",color=Cyan)}},dismissButton={TextButton(onClick={settings=false}){Text("CANCELAR",color=Muted)}},containerColor=Color(0xFF0B1728))}
  }
