@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 import androidx.compose.runtime.LaunchedEffect
@@ -63,17 +64,28 @@ private fun JarvisDashboard(store: SecureKeyStore) {
     var wakeEnabled by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val kokoroInstalled = remember(context) {
+        runCatching {
+            context.packageManager.getApplicationInfo("com.labsii.voices", 0)
+            true
+        }.getOrDefault(false)
+    }
     var ttsReady by remember { mutableStateOf(false) }
-    val tts = remember(context) {
-        TextToSpeech(context) { result ->
+    val tts = remember(context, kokoroInstalled) {
+        TextToSpeech(context, { result ->
             ttsReady = result == TextToSpeech.SUCCESS
-        }
+        }, if (kokoroInstalled) "com.labsii.voices" else null)
     }
     LaunchedEffect(ttsReady) {
         if (ttsReady) {
-            tts.language = Locale("pt", "BR")
+            val languageResult = tts.setLanguage(Locale("pt", "BR"))
             tts.setSpeechRate(0.96f)
             tts.setPitch(0.92f)
+            status = when {
+                kokoroInstalled && languageResult >= TextToSpeech.LANG_AVAILABLE -> "KOKORO • VOZ BRASILEIRA PRONTA"
+                kokoroInstalled -> "KOKORO INSTALADO • VERIFIQUE VOZ PT-BR"
+                else -> "VOZ ANDROID ATIVA • KOKORO AINDA NÃO INSTALADO"
+            }
         }
     }
     DisposableEffect(tts) {
@@ -292,6 +304,26 @@ private fun JarvisDashboard(store: SecureKeyStore) {
                 title = { Text("Configurações do JARVIS", color = Cyan) },
                 text = {
                     Column {
+                        Text("Voz neural Kokoro", color = Cyan, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.height(5.dp))
+                        Text(
+                            if (kokoroInstalled) "SC Kokoro detectado. Selecione a voz masculina pm_santa nas configurações do SC Kokoro; o JARVIS usará o mecanismo instalado."
+                            else "Para ativar a voz neural masculina pm_santa, instale o mecanismo SC Kokoro. Ele baixa os modelos no próprio aparelho e funciona offline.",
+                            color = Soft, fontSize = 11.sp, lineHeight = 16.sp
+                        )
+                        if (!kokoroInstalled) {
+                            Spacer(Modifier.height(7.dp))
+                            TextButton(onClick = {
+                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=com.labsii.voices"))) }
+                            }) { Text("INSTALAR SC KOKORO", color = Cyan) }
+                        } else {
+                            TextButton(onClick = {
+                                runCatching { context.startActivity(Intent("android.settings.TTS_SETTINGS")) }
+                            }) { Text("CONFIGURAÇÕES DE VOZ DO ANDROID", color = Cyan) }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Divider(color = Soft.copy(alpha = .25f))
+                        Spacer(Modifier.height(10.dp))
                         Text("Chave da API Gemini", color = White)
                         Spacer(Modifier.height(8.dp))
                         OutlinedTextField(edit, { edit = it }, placeholder = { Text("Cole sua chave aqui") }, singleLine = true,
