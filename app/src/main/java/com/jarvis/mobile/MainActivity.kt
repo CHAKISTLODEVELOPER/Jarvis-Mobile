@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import java.util.Locale
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -60,10 +61,13 @@ private fun JarvisDashboard(store: SecureKeyStore) {
     val tts = remember(context) {
         TextToSpeech(context) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
-        }.apply {
-            language = Locale("pt", "BR")
-            setSpeechRate(0.96f)
-            setPitch(0.92f)
+        }
+    }
+    LaunchedEffect(ttsReady) {
+        if (ttsReady) {
+            tts.language = Locale("pt", "BR")
+            tts.setSpeechRate(0.96f)
+            tts.setPitch(0.92f)
         }
     }
     DisposableEffect(tts) {
